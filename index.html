@@ -111,6 +111,26 @@
       transition: all 0.15s ease;
     }
 
+    /* 姓名無障礙選擇按鍵樣式 */
+    .name-btn {
+      font-family: var(--font-mixed);
+      font-size: 14pt;
+      line-height: 1.5;
+      min-height: 52px;
+      padding: 8px 20px;
+      transition: all 0.16s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .name-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .name-btn:active {
+      transform: translateY(0);
+    }
+
     /* 列印樣式優化：列印時自動展開完整試卷與作答歷程紀錄 */
     @media print {
       body {
@@ -145,30 +165,69 @@
         九九乘法表
       </h1>
       
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 ebook-text">
-        <div class="flex items-center">
-          <span class="whitespace-nowrap">姓名：</span>
-          <input 
-            type="text" 
-            id="studentNameInput"
-            aria-label="姓名"
-            class="w-full border-b border-slate-700 bg-transparent px-2 focus:outline-none focus:border-slate-900 ebook-text"
-          />
+      <div class="flex flex-col gap-4 ebook-text">
+        <!-- 姓名大型無障礙選擇按鍵列 -->
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="whitespace-nowrap font-bold">姓名：</span>
+          <div id="studentNameGroup" class="flex flex-wrap items-center gap-3 sm:gap-4" role="group" aria-label="姓名選擇">
+            <button
+              type="button"
+              data-name="星宇"
+              class="name-btn rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold hover:border-slate-700 cursor-pointer"
+            >
+              星宇
+            </button>
+            <button
+              type="button"
+              data-name="皓宇"
+              class="name-btn rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold hover:border-slate-700 cursor-pointer"
+            >
+              皓宇
+            </button>
+            <button
+              type="button"
+              data-name="允臻"
+              class="name-btn rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold hover:border-slate-700 cursor-pointer"
+            >
+              允臻
+            </button>
+            <button
+              type="button"
+              data-name="其他"
+              class="name-btn rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold hover:border-slate-700 cursor-pointer"
+            >
+              其他
+            </button>
+          </div>
+          <!-- 選擇「其他」時展開的手動姓名輸入欄 -->
+          <div id="customNameWrapper" class="hidden flex items-center flex-1 min-w-[160px] max-w-xs">
+            <input
+              type="text"
+              id="customStudentNameInput"
+              aria-label="手動輸入姓名"
+              placeholder="請輸入姓名"
+              class="w-full min-h-[48px] border-b-2 border-slate-800 bg-amber-50/40 px-3 py-1 focus:outline-none focus:border-slate-900 ebook-text font-bold text-slate-900"
+            />
+          </div>
         </div>
-        <div class="flex items-center">
-          <span class="whitespace-nowrap">座號：</span>
-          <input 
-            type="text" 
-            id="studentSeatInput"
-            aria-label="座號"
-            class="w-full border-b border-slate-700 bg-transparent px-2 focus:outline-none focus:border-slate-900 ebook-text"
-          />
-        </div>
-        <div class="flex items-center">
-          <span class="whitespace-nowrap">分數：</span>
-          <span id="scoreDisplay" class="inline-block w-full border-b border-slate-700 px-2 text-center font-bold text-slate-800">
-            0
-          </span>
+
+        <!-- 座號與分數列 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="flex items-center">
+            <span class="whitespace-nowrap">座號：</span>
+            <input 
+              type="text" 
+              id="studentSeatInput"
+              aria-label="座號"
+              class="w-full border-b border-slate-700 bg-transparent px-2 focus:outline-none focus:border-slate-900 ebook-text"
+            />
+          </div>
+          <div class="flex items-center">
+            <span class="whitespace-nowrap">分數：</span>
+            <span id="scoreDisplay" class="inline-block w-full border-b border-slate-700 px-2 text-center font-bold text-slate-800">
+              0
+            </span>
+          </div>
         </div>
       </div>
     </header>
@@ -462,15 +521,19 @@
     let currentIndex = 0; // 目前檢視的題目索引 (0 ~ 39)
     let maxUnlockedIndex = 0; // 最高已解鎖的題目索引
     let completedTimestamp = ''; // 完成測驗的時間戳記
+    let selectedStudentName = ''; // 目前選取的學生姓名
 
     // DOM 元素快取
-    const studentNameInput = document.getElementById('studentNameInput');
+    const nameButtons = document.querySelectorAll('.name-btn');
+    const customNameWrapper = document.getElementById('customNameWrapper');
+    const customStudentNameInput = document.getElementById('customStudentNameInput');
     const studentSeatInput = document.getElementById('studentSeatInput');
-    const scoreDisplayEl = document.getElementById('scoreDisplay');
+    const scoreDisplay = document.getElementById('scoreDisplay');
     const progressBarSection = document.getElementById('progressBarSection');
-    const progressTextEl = document.getElementById('progressText');
-    const statusBadgeEl = document.getElementById('statusBadge');
-    const questionPromptEl = document.getElementById('questionPrompt');
+    const progressText = document.getElementById('progressText');
+    const statusBadge = document.getElementById('statusBadge');
+    const quizContainer = document.getElementById('quizContainer');
+    const questionPrompt = document.getElementById('questionPrompt');
     const optionButtons = [
       document.getElementById('optBtn0'),
       document.getElementById('optBtn1'),
@@ -478,7 +541,6 @@
     ];
     const prevBtn = document.getElementById('prevBtn');
     const nextBtn = document.getElementById('nextBtn');
-    const quizContainer = document.getElementById('quizContainer');
     const encouragementContainer = document.getElementById('encouragementContainer');
     const encouragementStats = document.getElementById('encouragementStats');
     const showRecordBtn = document.getElementById('showRecordBtn');
@@ -493,21 +555,80 @@
     const questionGridNav = document.getElementById('questionGridNav');
 
     /**
-     * 初始化電子書狀態
+     * 安全跳脫 HTML 特殊字元，防止輸入姓名或座號時發生格式異常
      */
-    function initQuiz() {
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * 取得目前實際的學生姓名（支援預設按鈕與「其他」手動輸入）
+     */
+    function getResolvedStudentName() {
+      if (selectedStudentName === '其他') {
+        const typedName = customStudentNameInput.value.trim();
+        return typedName ? typedName : '其他（未填寫）';
+      }
+      return selectedStudentName || '未選擇';
+    }
+
+    /**
+     * 更新姓名選擇按鈕的視覺高亮狀態，並同步更新紀錄表（若已顯示）
+     */
+    function selectStudentName(name) {
+      selectedStudentName = name;
+      nameButtons.forEach((btn) => {
+        const btnName = btn.getAttribute('data-name');
+        if (btnName === selectedStudentName) {
+          btn.className = 'name-btn rounded-xl border-2 border-slate-900 bg-slate-800 text-white font-bold shadow-md cursor-pointer';
+          btn.textContent = `✓ ${btnName}`;
+          btn.setAttribute('aria-pressed', 'true');
+        } else {
+          btn.className = 'name-btn rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold hover:border-slate-700 cursor-pointer';
+          btn.textContent = btnName;
+          btn.setAttribute('aria-pressed', 'false');
+        }
+      });
+
+      // 切換「其他」手動輸入欄顯示與自動對焦
+      if (selectedStudentName === '其他') {
+        customNameWrapper.classList.remove('hidden');
+        customStudentNameInput.focus();
+      } else {
+        customNameWrapper.classList.add('hidden');
+      }
+
+      // 若作答歷程紀錄已展開，即時同步更新學生姓名欄位
+      if (!recordSection.classList.contains('hidden')) {
+        const firstTryCount = questionsState.filter((q) => q.clickHistory.length === 1).length;
+        const multiTryCount = questionsState.length - firstTryCount;
+        buildRecordTable(firstTryCount, multiTryCount);
+      }
+    }
+
+    /**
+     * 初始化或重置全卷 40 題狀態
+     */
+    function initExam() {
       questionsState = RAW_QUESTIONS.map((q) => ({
         ...q,
         options: buildOptionsForQuestion(q),
         solved: false,
-        // clickHistory 完整記錄學生按鍵順序，每筆為 { value: Number, isCorrect: Boolean }
-        clickHistory: []
+        wrongSelected: new Set(), // 記錄已點選過的錯誤選項值
+        clickHistory: [] // 依序記錄學生每次點擊：{ value, isCorrect }
       }));
 
       currentIndex = 0;
       maxUnlockedIndex = 0;
       completedTimestamp = '';
 
+      // 顯示作答區，隱藏鼓勵與紀錄區
       progressBarSection.classList.remove('hidden');
       quizContainer.classList.remove('hidden');
       footerNavSection.classList.remove('hidden');
@@ -515,116 +636,112 @@
       recordSection.classList.add('hidden');
       copyFeedbackBanner.classList.add('hidden');
 
-      updateScoreBoard();
-      renderQuestion();
+      updateScoreAndProgress();
+      renderCurrentQuestion();
       renderNavGrid();
     }
 
     /**
-     * 計算並更新頂部試卷分數（全部答對完成可達 100 分，給予正向鼓勵；歷程表中另詳列錯誤嘗試）
+     * 更新頂部計分欄與進度狀態標籤
      */
-    function updateScoreBoard() {
+    function updateScoreAndProgress() {
+      const total = questionsState.length;
       const solvedCount = questionsState.filter((q) => q.solved).length;
-      const currentScore = Math.round((solvedCount / questionsState.length) * 100);
+      // 每題 2.5 分，40 題滿分 100 分
+      const score = Math.round((solvedCount / total) * 100);
 
-      scoreDisplayEl.textContent = currentScore;
-      statusBadgeEl.textContent = `已完成：${solvedCount} / ${questionsState.length}`;
+      scoreDisplay.textContent = String(score);
+      progressText.textContent = `第 ${currentIndex + 1} 題 / 共 ${total} 題`;
+      statusBadge.textContent = `已完成：${solvedCount} / ${total}`;
     }
 
     /**
-     * 渲染當前題目畫面與左、中、右三選一大型無障礙按鍵
+     * 渲染當前題目算式與左、中、右三選一按鍵狀態
      */
-    function renderQuestion() {
+    function renderCurrentQuestion() {
       const q = questionsState[currentIndex];
-      progressTextEl.textContent = `第 ${q.id} 題 / 共 ${questionsState.length} 題`;
+      updateScoreAndProgress();
 
-      // 渲染題目算式與橫線填空區
-      const blankContent = q.solved ? q.ans : '&nbsp;';
-      const blankClass = q.solved ? 'blank-slot solved' : 'blank-slot';
-      questionPromptEl.innerHTML = `(${q.id}) ${q.a} × ${q.b} = <span class="${blankClass}">${blankContent}</span>`;
+      // 題目算式與填空橫線
+      const answerContent = q.solved ? String(q.ans) : '&nbsp;';
+      const slotClass = q.solved ? 'blank-slot solved' : 'blank-slot';
+      questionPrompt.innerHTML = `
+        <span>(${q.id})&nbsp;&nbsp;${q.a} &times; ${q.b} =</span>
+        <span class="${slotClass}">${answerContent}</span>
+      `;
 
-      // 取得該題已按錯過的數值清單
-      const wrongValues = q.clickHistory.filter((c) => !c.isCorrect).map((c) => c.value);
-
-      // 渲染左、中、右三個選項按鈕
-      q.options.forEach((optValue, idx) => {
-        const btn = optionButtons[idx];
-        btn.textContent = optValue;
-
-        // 重設按鈕基礎樣式
-        btn.className = 'choice-btn w-full py-4 px-2 rounded-xl border-2 font-bold focus:outline-none';
+      // 設定左、中、右三個選項按鈕
+      optionButtons.forEach((btn, idx) => {
+        const optionVal = q.options[idx];
+        btn.textContent = String(optionVal);
 
         if (q.solved) {
-          // 題目已完成狀態：正確答案顯示柔和綠色，其餘按鈕禁用並淡化
-          if (optValue === q.ans) {
-            btn.classList.add('bg-[#16A34A]', 'border-[#16A34A]', 'text-white', 'cursor-default');
-          } else {
-            btn.classList.add('bg-slate-50', 'border-slate-200', 'text-slate-300', 'cursor-default');
-          }
           btn.disabled = true;
-        } else {
-          // 題目作答中：已按錯的選項柔和標示為微紅框且禁用，避免重複連點並引導學生繼續查表
-          if (wrongValues.includes(optValue)) {
-            btn.classList.add('bg-red-50', 'border-red-300', 'text-red-400', 'opacity-75', 'cursor-not-allowed');
-            btn.disabled = true;
+          if (optionVal === q.ans) {
+            btn.className = 'choice-btn w-full py-4 px-2 rounded-xl border-2 border-green-600 bg-green-50 text-green-800 font-bold shadow-sm cursor-default';
+          } else if (q.wrongSelected.has(optionVal)) {
+            btn.className = 'choice-btn w-full py-4 px-2 rounded-xl border-2 border-rose-300 bg-rose-50/70 text-rose-500 font-bold opacity-60 cursor-default';
           } else {
-            btn.classList.add('bg-white', 'border-slate-400', 'text-slate-900', 'hover:border-slate-700', 'cursor-pointer');
-            btn.disabled = false;
+            btn.className = 'choice-btn w-full py-4 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-400 font-bold opacity-50 cursor-default';
           }
+        } else if (q.wrongSelected.has(optionVal)) {
+          // 該選項已經按錯過，鎖定該鍵避免重複誤觸並標示柔和紅底
+          btn.disabled = true;
+          btn.className = 'choice-btn w-full py-4 px-2 rounded-xl border-2 border-rose-400 bg-rose-50 text-rose-700 font-bold opacity-75 cursor-not-allowed';
+        } else {
+          btn.disabled = false;
+          btn.className = 'choice-btn w-full py-4 px-2 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold hover:border-slate-700 hover:bg-slate-50 cursor-pointer focus:outline-none';
         }
       });
 
-      // 更新「上一題」按鈕狀態
+      // 上一題按鈕狀態
       prevBtn.disabled = currentIndex === 0;
 
-      // 更新「下一題」或「完成作答」按鈕狀態（必須完成當前題目才解鎖）
+      // 下一題 / 完成作答按鈕狀態（必須完成當前題目才可點擊）
       const isLastQuestion = currentIndex === questionsState.length - 1;
+      nextBtn.textContent = isLastQuestion ? '完成作答 ✓' : '下一題 →';
+
       if (q.solved) {
         nextBtn.disabled = false;
-        nextBtn.className = 'ebook-text min-h-[56px] px-8 py-3 rounded-xl border-2 border-slate-800 bg-slate-800 text-white font-bold hover:bg-slate-700 cursor-pointer transition';
-        nextBtn.textContent = isLastQuestion ? '完成作答 ✓' : '下一題 →';
+        nextBtn.className = 'ebook-text min-h-[56px] px-8 py-3 rounded-xl border-2 border-slate-800 bg-slate-800 text-white font-bold hover:bg-slate-700 shadow-sm cursor-pointer transition';
       } else {
         nextBtn.disabled = true;
         nextBtn.className = 'ebook-text min-h-[56px] px-8 py-3 rounded-xl border-2 border-slate-300 bg-slate-200 text-slate-400 font-bold cursor-not-allowed transition';
-        nextBtn.textContent = isLastQuestion ? '完成作答' : '下一題 →';
       }
+
+      renderNavGrid();
     }
 
     /**
-     * 處理學生點擊左、中、右選項，並精準寫入點擊歷程
+     * 處理學生點擊左、中、右任一選項按鍵
      */
-    function handleOptionClick(optIndex) {
+    function handleOptionSelect(btnIndex) {
       const q = questionsState[currentIndex];
       if (q.solved) return;
 
-      const selectedValue = q.options[optIndex];
+      const chosenValue = q.options[btnIndex];
+      if (q.wrongSelected.has(chosenValue)) return;
 
-      // 防止重複記錄同一個已按錯的選項
-      const alreadyClicked = q.clickHistory.some((c) => c.value === selectedValue);
-      if (alreadyClicked) return;
-
-      const isCorrect = selectedValue === q.ans;
+      const isCorrect = chosenValue === q.ans;
       q.clickHistory.push({
-        value: selectedValue,
+        value: chosenValue,
         isCorrect: isCorrect
       });
 
       if (isCorrect) {
         q.solved = true;
-        if (currentIndex === maxUnlockedIndex && maxUnlockedIndex < questionsState.length - 1) {
-          maxUnlockedIndex++;
+        if (currentIndex + 1 < questionsState.length && maxUnlockedIndex < currentIndex + 1) {
+          maxUnlockedIndex = currentIndex + 1;
         }
-        updateScoreBoard();
-        renderQuestion();
-        renderNavGrid();
       } else {
-        // 按錯不扣分、不彈視窗，柔和標示已嘗試錯誤並停用該錯誤按鍵，讓學生繼續查表找正解
-        renderQuestion();
+        q.wrongSelected.add(chosenValue);
       }
+
+      renderCurrentQuestion();
     }
 
     /**
-     * 渲染底部題號進度總覽（1~40 題，僅允許點擊已解鎖題目）
+     * 渲染底部第 1~40 題進度格（僅已答對或當前已解鎖題目可點選回顧）
      */
     function renderNavGrid() {
       questionGridNav.innerHTML = '';
@@ -632,33 +749,32 @@
       questionsState.forEach((q, idx) => {
         const dot = document.createElement('button');
         dot.type = 'button';
-        dot.textContent = q.id;
-        dot.setAttribute('aria-label', `第 ${q.id} 題`);
+        dot.textContent = String(q.id);
 
-        const isUnlocked = idx <= maxUnlockedIndex;
         const isCurrent = idx === currentIndex;
-
-        dot.className = 'nav-dot py-1.5 rounded-lg text-center border';
+        const isUnlocked = idx <= maxUnlockedIndex;
 
         if (!isUnlocked) {
           dot.disabled = true;
-          dot.classList.add('bg-slate-100', 'border-slate-200', 'text-slate-300', 'cursor-not-allowed');
-        } else {
-          dot.disabled = false;
-          dot.classList.add('cursor-pointer');
-
-          if (isCurrent) {
-            dot.classList.add('border-slate-800', 'bg-slate-800', 'text-white', 'font-bold');
-          } else if (q.solved) {
-            dot.classList.add('border-green-400', 'bg-green-50', 'text-green-800', 'font-bold');
+          dot.className = 'nav-dot rounded-lg border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed';
+        } else if (isCurrent) {
+          dot.className = 'nav-dot rounded-lg border-2 border-slate-900 bg-slate-800 text-white font-bold shadow-sm cursor-pointer';
+        } else if (q.solved) {
+          const hadMistake = q.clickHistory.length > 1;
+          if (hadMistake) {
+            // 經錯誤修正後答對，以柔和琥珀色區分，方便老師與學生辨識
+            dot.className = 'nav-dot rounded-lg border border-amber-400 bg-amber-50 text-amber-900 font-bold hover:bg-amber-100 cursor-pointer';
           } else {
-            dot.classList.add('border-slate-300', 'bg-white', 'text-slate-700');
+            dot.className = 'nav-dot rounded-lg border border-green-500 bg-green-50 text-green-800 font-bold hover:bg-green-100 cursor-pointer';
           }
+        } else {
+          dot.className = 'nav-dot rounded-lg border border-slate-400 bg-white text-slate-800 font-bold hover:bg-slate-50 cursor-pointer';
+        }
 
+        if (isUnlocked) {
           dot.addEventListener('click', () => {
             currentIndex = idx;
-            renderQuestion();
-            renderNavGrid();
+            renderCurrentQuestion();
           });
         }
 
@@ -667,88 +783,93 @@
     }
 
     /**
-     * 將單題的 clickHistory 格式化為老師易讀的文字描述
-     * 例如：
-     * - 一次答對：一次答對：12
-     * - 多次嘗試：先按 14 (錯) → 再按 10 (錯) → 最後按 12 (對)
-     * - 兩次嘗試：先按 13 (錯) → 最後按 36 (對)
+     * 格式化單題按鍵歷程為 HTML（例如：先按 14 (錯) → 再按 10 (錯) → 最後按 12 (對)）
      */
-    function formatAttemptSequenceText(q) {
-      const history = q.clickHistory;
-      if (history.length === 0) return '尚未作答';
+    function formatAttemptSequenceHTML(history) {
+      if (!history || history.length === 0) return '<span class="text-slate-400">尚無紀錄</span>';
       if (history.length === 1 && history[0].isCorrect) {
-        return `一次答對：${history[0].value}`;
+        return `<span class="text-green-700 font-bold">直接按 ${history[0].value} (對)</span>`;
       }
 
       return history
-        .map((step, idx) => {
-          if (idx === 0) {
-            return `先按 ${step.value} (${step.isCorrect ? '對' : '錯'})`;
-          } else if (idx === history.length - 1) {
-            return `最後按 ${step.value} (${step.isCorrect ? '對' : '錯'})`;
+        .map((step, index) => {
+          const isLast = index === history.length - 1;
+          let prefix = '';
+          if (index === 0) {
+            prefix = '先按 ';
+          } else if (isLast && step.isCorrect) {
+            prefix = '最後按 ';
           } else {
-            return `再按 ${step.value} (${step.isCorrect ? '對' : '錯'})`;
+            prefix = '又按 ';
           }
+
+          if (step.isCorrect) {
+            return `<span class="text-green-700 font-bold">${prefix}${step.value} (對)</span>`;
+          }
+          return `<span class="text-rose-700 font-bold">${prefix}${step.value} (錯)</span>`;
+        })
+        .join(' <span class="text-slate-400 mx-1">&rarr;</span> ');
+    }
+
+    /**
+     * 格式化單題按鍵歷程為純文字（供一鍵複製）
+     */
+    function formatAttemptSequenceText(history) {
+      if (!history || history.length === 0) return '尚無紀錄';
+      if (history.length === 1 && history[0].isCorrect) {
+        return `直接按 ${history[0].value} (對)`;
+      }
+
+      return history
+        .map((step, index) => {
+          const isLast = index === history.length - 1;
+          let prefix = '';
+          if (index === 0) {
+            prefix = '先按 ';
+          } else if (isLast && step.isCorrect) {
+            prefix = '最後按 ';
+          } else {
+            prefix = '又按 ';
+          }
+          return `${prefix}${step.value} (${step.isCorrect ? '對' : '錯'})`;
         })
         .join(' → ');
     }
 
     /**
-     * 格式化單題點擊歷程的 HTML 視覺標籤
+     * 完成全部 40 題後，先顯示正向視覺鼓勵提示畫面
      */
-    function formatAttemptSequenceHTML(q) {
-      const history = q.clickHistory;
-      if (history.length === 1 && history[0].isCorrect) {
-        return `<span class="text-green-700 font-bold">一次答對：${history[0].value}</span>`;
-      }
-
-      return history
-        .map((step, idx) => {
-          let prefix = '再按';
-          if (idx === 0) prefix = '先按';
-          else if (idx === history.length - 1) prefix = '最後按';
-
-          if (step.isCorrect) {
-            return `<span class="inline-block px-2 py-0.5 rounded bg-green-100 text-green-800 font-bold">${prefix} ${step.value} (對)</span>`;
-          } else {
-            return `<span class="inline-block px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold">${prefix} ${step.value} (錯)</span>`;
-          }
-        })
-        .join(' <span class="text-slate-400 mx-1">→</span> ');
-    }
-
-    /**
-     * 第 40 題完成後：先呈現視覺鼓勵畫面，並準備好作答歷程紀錄內容
-     */
-    function showEncouragementAndPrepareRecord() {
+    function showCompletionEncouragement() {
       const now = new Date();
-      completedTimestamp = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      completedTimestamp = now.toLocaleString('zh-TW', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
 
       const firstTryCount = questionsState.filter((q) => q.clickHistory.length === 1).length;
       const multiTryCount = questionsState.length - firstTryCount;
 
-      // 隱藏單題作答介面，顯示鼓勵視覺提示
-      progressBarSection.classList.add('hidden');
+      encouragementStats.innerHTML = `
+        完成總題數：<strong>40 題</strong>　｜　一次答對：<strong>${firstTryCount} 題</strong>　｜　查表修正後答對：<strong>${multiTryCount} 題</strong>
+      `;
+
       quizContainer.classList.add('hidden');
+      progressBarSection.classList.add('hidden');
       footerNavSection.classList.add('hidden');
       encouragementContainer.classList.remove('hidden');
 
-      encouragementStats.innerHTML = `
-        完成題數：<strong>40 / 40 題</strong>　｜　一次答對：<strong>${firstTryCount} 題</strong>　｜　查表修正後答對：<strong>${multiTryCount} 題</strong>
-      `;
-
-      // 同步建構下方作答歷程紀錄表
       buildRecordTable(firstTryCount, multiTryCount);
-
-      // 平滑捲動至頂部讓學生完整看到鼓勵畫面
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     /**
      * 建立完整 40 題作答歷程紀錄表（含錯誤嘗試高亮）
      */
     function buildRecordTable(firstTryCount, multiTryCount) {
-      const sName = studentNameInput.value.trim() || '未填寫';
+      const sName = getResolvedStudentName();
       const sSeat = studentSeatInput.value.trim() || '未填寫';
 
       recordMetaBox.innerHTML = `
@@ -761,22 +882,21 @@
       recordTableBody.innerHTML = '';
 
       questionsState.forEach((q) => {
-        const hasErrors = q.clickHistory.length > 1;
+        const hadMistakes = q.clickHistory.length > 1;
         const tr = document.createElement('tr');
-        // 若該題有按錯過，整列以柔和琥珀/淡紅底色標亮，方便老師一眼辨識查表易錯題
-        tr.className = hasErrors
-          ? 'bg-amber-50/80 border-b border-slate-200'
-          : 'bg-white border-b border-slate-200';
+        tr.className = hadMistakes
+          ? 'border-b border-slate-200 bg-amber-50/60'
+          : 'border-b border-slate-200 bg-white';
 
-        const statusBadge = hasErrors
-          ? `<span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">嘗試 ${q.clickHistory.length} 次</span>`
-          : `<span class="inline-block px-2.5 py-0.5 rounded-full bg-green-100 text-green-800">一次完成</span>`;
+        const statusHTML = hadMistakes
+          ? `<span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">經 ${q.clickHistory.length - 1} 次錯誤後答對</span>`
+          : `<span class="inline-block px-2.5 py-0.5 rounded-full bg-green-100 text-green-800 font-bold">一次答對</span>`;
 
         tr.innerHTML = `
-          <td class="py-3 px-3 sm:px-4 border-r border-slate-200 whitespace-nowrap font-bold">(${q.id})</td>
-          <td class="py-3 px-3 sm:px-4 border-r border-slate-200 whitespace-nowrap">${q.a} × ${q.b} = ${q.ans}</td>
-          <td class="py-3 px-3 sm:px-4 border-r border-slate-200">${formatAttemptSequenceHTML(q)}</td>
-          <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">${statusBadge}</td>
+          <td class="py-3 px-3 sm:px-4 whitespace-nowrap border-r border-slate-200 font-bold">(${q.id})</td>
+          <td class="py-3 px-3 sm:px-4 whitespace-nowrap border-r border-slate-200 font-bold">${q.a} &times; ${q.b} = ${q.ans}</td>
+          <td class="py-3 px-3 sm:px-4 border-r border-slate-200">${formatAttemptSequenceHTML(q.clickHistory)}</td>
+          <td class="py-3 px-3 sm:px-4 whitespace-nowrap text-center">${statusHTML}</td>
         `;
 
         recordTableBody.appendChild(tr);
@@ -787,72 +907,78 @@
      * 產生純文字版作答歷程報告，供老師一鍵複製貼入 IEP 或教學紀錄
      */
     function generatePlainTextReport() {
-      const sName = studentNameInput.value.trim() || '未填寫';
+      const sName = getResolvedStudentName();
       const sSeat = studentSeatInput.value.trim() || '未填寫';
       const firstTryCount = questionsState.filter((q) => q.clickHistory.length === 1).length;
       const multiTryCount = questionsState.length - firstTryCount;
 
       const lines = [
         '【九九乘法表（第 1～40 題）學生作答歷程紀錄】',
-        `姓名：${sName}　座號：${sSeat}　完成時間：${completedTimestamp}`,
-        `統計摘要：一次答對 ${firstTryCount} 題，經嘗試修正後答對 ${multiTryCount} 題`,
+        `學生姓名：${sName}　座號：${sSeat}`,
+        `完成時間：${completedTimestamp}`,
+        `作答統計：共 40 題（一次答對 ${firstTryCount} 題，經錯誤修正後答對 ${multiTryCount} 題）`,
         '------------------------------------------------------------'
       ];
 
       questionsState.forEach((q) => {
-        const mark = q.clickHistory.length > 1 ? '★[有錯誤嘗試] ' : '';
-        lines.push(`${mark}(${q.id}) ${q.a} × ${q.b} = ${q.ans} ｜ ${formatAttemptSequenceText(q)}`);
+        const tag = q.clickHistory.length > 1 ? '[有錯誤嘗試]' : '[一次答對]';
+        lines.push(`(${q.id}) ${q.a} × ${q.b} = ${q.ans} ${tag} ： ${formatAttemptSequenceText(q.clickHistory)}`);
       });
 
       return lines.join('\n');
     }
 
-    /**
-     * HTML 字元跳脫輔助函式
-     */
-    function escapeHtml(str) {
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
+    // 綁定姓名選擇按鍵事件
+    nameButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectStudentName(btn.getAttribute('data-name'));
+      });
+    });
 
-    // 綁定左、中、右三個選項按鈕事件
+    // 手動輸入姓名時即時同步更新紀錄表
+    customStudentNameInput.addEventListener('input', () => {
+      if (!recordSection.classList.contains('hidden')) {
+        const firstTryCount = questionsState.filter((q) => q.clickHistory.length === 1).length;
+        const multiTryCount = questionsState.length - firstTryCount;
+        buildRecordTable(firstTryCount, multiTryCount);
+      }
+    });
+
+    // 綁定左、中、右三選一按鍵事件
     optionButtons.forEach((btn, idx) => {
-      btn.addEventListener('click', () => handleOptionClick(idx));
+      btn.addEventListener('click', () => {
+        handleOptionSelect(idx);
+      });
     });
 
     // 上一題按鈕事件
     prevBtn.addEventListener('click', () => {
       if (currentIndex > 0) {
         currentIndex--;
-        renderQuestion();
-        renderNavGrid();
+        renderCurrentQuestion();
       }
     });
 
     // 下一題 / 完成作答按鈕事件
     nextBtn.addEventListener('click', () => {
-      if (!questionsState[currentIndex].solved) return;
+      const q = questionsState[currentIndex];
+      if (!q.solved) return;
 
       if (currentIndex < questionsState.length - 1) {
         currentIndex++;
-        renderQuestion();
-        renderNavGrid();
+        renderCurrentQuestion();
       } else {
-        showEncouragementAndPrepareRecord();
+        showCompletionEncouragement();
       }
     });
 
-    // 鼓勵畫面下方按鈕：展開並捲動至完整作答歷程紀錄表
+    // 鼓勵畫面點擊「查看完整作答歷程紀錄」
     showRecordBtn.addEventListener('click', () => {
       recordSection.classList.remove('hidden');
       recordSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    // 一鍵複製文字紀錄（使用 execCommand 相容 iFrame 環境）
+    // 一鍵複製文字紀錄（使用相容於 iframe 的 document.execCommand('copy')）
     copyRecordBtn.addEventListener('click', () => {
       const reportText = generatePlainTextReport();
       const tempTextarea = document.createElement('textarea');
@@ -861,32 +987,35 @@
       tempTextarea.style.left = '-9999px';
       document.body.appendChild(tempTextarea);
       tempTextarea.select();
+
       try {
         document.execCommand('copy');
         copyFeedbackBanner.classList.remove('hidden');
+        setTimeout(() => {
+          copyFeedbackBanner.classList.add('hidden');
+        }, 4500);
       } catch (err) {
-        copyFeedbackBanner.textContent = '複製失敗，請改用「列印 / 存成 PDF 紀錄」按鈕保存。';
-        copyFeedbackBanner.classList.remove('hidden');
+        console.error('複製失敗:', err);
+      } finally {
+        document.body.removeChild(tempTextarea);
       }
-      document.body.removeChild(tempTextarea);
     });
 
     // 列印 / 存成 PDF 紀錄
     printRecordBtn.addEventListener('click', () => {
-      recordSection.classList.remove('hidden');
       window.print();
     });
 
     // 重新練習一次
     restartBtn.addEventListener('click', () => {
-      initQuiz();
+      initExam();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    // 視窗載入完成後啟動電子書
-    window.onload = function () {
-      initQuiz();
-    };
+    // 頁面載入完成後啟動測驗
+    window.addEventListener('DOMContentLoaded', () => {
+      initExam();
+    });
   </script>
 </body>
 </html>
